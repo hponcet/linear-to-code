@@ -124,3 +124,33 @@ test("keeps deleted issue titles read-only", async ({ page }) => {
   expect(await getIpcRequests(page, "linearUpdateIssue")).toHaveLength(0)
   await harness.assertClean()
 })
+
+const GIT_REQUEST_TYPES = [
+  "getGitStatus",
+  "getAllBranches",
+  "getCurrentBranch",
+  "hasUncommittedChanges",
+  "getGitProviderStatus",
+]
+
+for (const embedded of [false, true]) {
+  const host = embedded ? "an embedded host" : "VS Code"
+  test(`${embedded ? "hides" : "shows"} git and settings actions in ${host}`, async ({ page }) => {
+    const harness = await openIssueWebview(page, { initialDescription: "Body", embedded })
+    // Open in Linear and the menu, plus Configure branch in VS Code: the harness has no branch.
+    const actions = page.locator(".issueHeaderBottomRow .button")
+    await expect(actions).toHaveCount(embedded ? 2 : 3)
+    await actions.last().click()
+    await expect(page.getByRole("menuitem")).toHaveText([
+      "Add an attachment",
+      "Copy issue link",
+      ...(embedded ? [] : ["Settings"]),
+      "Delete issue",
+    ])
+    const gitRequests = (await getIpcRequests(page)).filter(({ type }) =>
+      GIT_REQUEST_TYPES.includes(type),
+    )
+    expect(gitRequests.length > 0, "git requests").toBe(!embedded)
+    await harness.assertClean()
+  })
+}

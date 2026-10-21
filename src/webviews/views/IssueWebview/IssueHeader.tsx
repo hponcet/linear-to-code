@@ -25,9 +25,11 @@ type IssueHeaderProps = {
   leading?: ReactNode
   /** Replaces the actions that need an existing issue (branch, pull request, link, menu). */
   actions?: ReactNode
+  /** Hides the actions that only work inside VS Code (branch, pull request, settings). */
+  embedded?: boolean
 }
 
-export function IssueHeader({ leading, actions }: IssueHeaderProps) {
+export function IssueHeader({ leading, actions, embedded }: IssueHeaderProps) {
   const { issue, update } = useIssueContext()
 
   const { setIsCreatingAttachment } = useModalsContext()
@@ -92,7 +94,7 @@ export function IssueHeader({ leading, actions }: IssueHeaderProps) {
           />
           {actions ?? (
             <>
-              {!issue.trashed && (
+              {!issue.trashed && !embedded && (
                 <>
                   <CheckoutButton
                     issue={issue}
@@ -146,7 +148,7 @@ export function IssueHeader({ leading, actions }: IssueHeaderProps) {
                       }
                     },
                   },
-                ]}
+                ].filter((item) => !embedded || item.label !== "Settings")}
               />
             </>
           )}

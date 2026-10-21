@@ -16,7 +16,7 @@ const issueBodyModule = import("./IssueBody")
 export default function IssueWebview() {
   const [props, loaded] = useProps<"issue">()
   const [issueBody] = useAsyncMemo(() => issueBodyModule, [])
-  const { issueId, connection } = props
+  const { issueId, connection, embedded } = props
 
   if (!issueId || !connection) {
     return <Container loading={true} />
@@ -34,7 +34,7 @@ export default function IssueWebview() {
         {IssueBody ? (
           <Container>
             <IssueLocation />
-            <IssueHeader />
+            <IssueHeader embedded={embedded} />
             <IssueBody />
           </Container>
         ) : (

@@ -42,6 +42,8 @@ export type Props = {
   issue: {
     issueId: SerializedIssue["id"] | null
     connection: LinearWorkspace | undefined
+    /** Set by hosts outside VS Code: hides the git and settings actions. */
+    embedded?: boolean
   }
   startWork: {
     issueId: SerializedIssue["id"] | null

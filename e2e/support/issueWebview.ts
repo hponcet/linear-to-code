@@ -66,6 +66,7 @@ export type IssueWebviewOptions = {
   initialDescription: string
   initialTitle?: string
   trashed?: boolean
+  embedded?: boolean
   titleUpdateDelayMs?: number
   titleUpdateFailures?: number
   initialDraft?: string
@@ -173,6 +174,7 @@ export async function openIssueWebview(
       description,
       initialTitle,
       trashed,
+      embedded,
       titleUpdateDelayMs,
       titleUpdateFailures,
       initialDraft,
@@ -288,6 +290,7 @@ export async function openIssueWebview(
                 userId: "user-e2e",
                 userName: "E2E User",
               },
+              embedded,
             }
           case "getIssue":
             return issue
@@ -471,6 +474,7 @@ export async function openIssueWebview(
       description: options.initialDescription,
       initialTitle: options.initialTitle ?? "Paragraph lifecycle",
       trashed: options.trashed ?? false,
+      embedded: options.embedded ?? false,
       titleUpdateDelayMs: options.titleUpdateDelayMs ?? 0,
       titleUpdateFailures: options.titleUpdateFailures ?? 0,
       initialDraft: options.initialDraft,
