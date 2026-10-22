@@ -34,6 +34,7 @@ export function CommentInput() {
         ariaLabel="New issue comment"
         onChange={setValue}
         onValidityChange={setMarkdownValid}
+        closestMarkdown
       />
       <div className="commentActions">
         <Button

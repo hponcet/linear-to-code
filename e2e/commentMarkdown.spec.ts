@@ -195,6 +195,26 @@ test("creates, edits, deletes, and recreates a comment reply", async ({ page }) 
   await harness.assertClean()
 })
 
+test("sends a comment Markdown can't reproduce exactly as its closest Markdown", async ({
+  page,
+}) => {
+  const harness = await openIssueWebview(page, "Description.")
+
+  // A struck-through space ending a list item has no exact Markdown.
+  const newComment = page.getByRole("textbox", { name: "New issue comment" })
+  await newComment.pressSequentially("- Word")
+  await page.keyboard.press("ControlOrMeta+Shift+S")
+  await page.keyboard.insertText(" ")
+  await page.keyboard.press("ControlOrMeta+Shift+S")
+  await page.keyboard.press("Enter")
+  await newComment.pressSequentially("Next")
+  await page.locator(".commentActions button").click()
+
+  const creation = await waitForRequest(page, "createComment")
+  expect(creation.body).toMatch(/^- Word.*\n- Next$/)
+  await harness.assertClean()
+})
+
 test("uses the shared Markdown pipeline before a mocked sub-issue creation", async ({ page }) => {
   const harness = await openIssueWebview(page, "Description.")
 

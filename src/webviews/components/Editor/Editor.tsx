@@ -78,6 +78,11 @@ export type EditorProps = {
   onChange?: (value: string) => void
   onBlur?: () => void
   onValidityChange?: (valid: boolean) => void
+  /**
+   * A document Markdown can't reproduce exactly emits its closest Markdown instead of being
+   * invalid, so a field sent with a button (a comment) is never blocked by how it is formatted.
+   */
+  closestMarkdown?: boolean
   getEditor?: (editor: EditorType) => void
   className?: string
   style?: React.CSSProperties
@@ -230,6 +235,7 @@ function ValidatedEditor(props: EditorProps) {
     onChange,
     onBlur,
     onValidityChange,
+    closestMarkdown = false,
     getEditor,
     className,
     style,
@@ -519,9 +525,10 @@ function ValidatedEditor(props: EditorProps) {
         }
 
         const serialize = (document: object) => currentEditor.markdown!.serialize(document)
-        const markdown = lossyRef.current
-          ? editorMarkdown(currentEditor.getJSON(), serialize, contentExtensions)
-          : inspectEditorDocument(currentEditor.getJSON(), serialize, contentExtensions)?.markdown
+        const markdown =
+          lossyRef.current || closestMarkdown
+            ? editorMarkdown(currentEditor.getJSON(), serialize, contentExtensions)
+            : inspectEditorDocument(currentEditor.getJSON(), serialize, contentExtensions)?.markdown
         if (markdown === undefined) {
           reportValidity(false)
           return

@@ -143,6 +143,7 @@ export function Comment(props: CommentProps) {
             }
             onChange={setUpdateValue}
             onValidityChange={setUpdateMarkdownValid}
+            closestMarkdown
             getEditor={(editor) => (commentEditorRef.current = editor)}
           />
         </div>

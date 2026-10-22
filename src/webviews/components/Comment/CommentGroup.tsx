@@ -124,6 +124,7 @@ export function CommentGroup(props: CommentGroupProps) {
               value={replyValue || ""}
               onChange={setReplyValue}
               onValidityChange={setReplyMarkdownValid}
+              closestMarkdown
               getEditor={(editor) => {
                 if (!childrenComments?.length) {
                   editor?.commands.focus("end")

@@ -11,6 +11,10 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 - Descriptions and comments are always editable: the read-only view and its "This content is read-only to prevent Markdown data loss" warning are gone. Content whose Markdown the editor can't reproduce exactly opens in the editor as usual, and an edit saves its closest Markdown. Content the editor can't open at all (raw HTML, reference links, link titles, table alignment…) is shown and edited as plain Markdown, and saved as typed.
 
+### Fixed
+
+- Sending, replying to, or saving a comment is no longer blocked by its formatting, such as a list whose Markdown the editor can't reproduce exactly: the comment is sent as its closest Markdown.
+
 ## [0.4.0] - 2026-09-29
 
 ### Added
