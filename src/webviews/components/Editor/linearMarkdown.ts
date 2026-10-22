@@ -51,6 +51,12 @@ export type LinearMarkdownInspection =
       ok: false
       source: string
       diagnostics: LinearMarkdownDiagnostic[]
+      /**
+       * Set when Markdown can't reproduce the parsed document exactly (a lossy round trip): the
+       * editor still opens the document, and an edit saves its closest Markdown, this one.
+       */
+      document?: JSONContent
+      markdown?: string
     }
 
 export type LinearMarkdownExtensionOptions = {
@@ -970,6 +976,8 @@ export function inspectLinearMarkdown(
             message: "Markdown parsing and serialization changed the document semantics.",
           },
         ],
+        document,
+        markdown,
       }
     }
 
@@ -988,9 +996,13 @@ export function inspectLinearMarkdown(
   }
 }
 
-export function getCanonicalLinearMarkdown(source: string): string | undefined {
-  const inspection = inspectLinearMarkdown(source)
-  return inspection.ok ? inspection.markdown : undefined
+/**
+ * The Markdown to save for a source: its canonical form, or its closest Markdown when the editor
+ * can't reproduce it exactly, or the source itself when the editor can't open it at all (it is
+ * then edited as plain Markdown). Every description and comment stays savable.
+ */
+export function getCanonicalLinearMarkdown(source: string): string {
+  return inspectLinearMarkdown(source).markdown ?? source
 }
 
 /**
@@ -1118,4 +1130,20 @@ export function inspectEditorDocument(
       : undefined
   }
   return save(document, (parsed) => parsed) ?? save(withoutUnsavable(document), withoutUnsavable)
+}
+
+/**
+ * The Markdown to save for an editor document: exact when Markdown reproduces what the user sees
+ * (inspectEditorDocument), otherwise its closest Markdown, which Linear then shows. An edit is never
+ * left unsaved, even in a document opened from Markdown the editor can't reproduce exactly.
+ */
+export function editorMarkdown(
+  document: JSONContent,
+  serialize: (document: JSONContent) => string,
+  extensions?: AnyExtension[],
+): string {
+  return (
+    inspectEditorDocument(document, serialize, extensions)?.markdown ??
+    serialize(withoutUnsavable(document))
+  )
 }

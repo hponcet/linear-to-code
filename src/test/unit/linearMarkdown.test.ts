@@ -8,13 +8,17 @@ import { StarterKit } from "@tiptap/starter-kit"
 
 import {
   createLinearMarkdownExtensions,
+  editorMarkdown,
   getCanonicalLinearMarkdown,
   inspectEditorDocument,
   inspectLinearMarkdown,
   trimDocumentEnd,
   trimTableCellWhitespace,
 } from "../../webviews/components/Editor/linearMarkdown"
-import { serializeLinearInlineCode } from "../../webviews/components/Editor/markdownPlugins/LinearInlineCode"
+import {
+  LinearInlineCode,
+  serializeLinearInlineCode,
+} from "../../webviews/components/Editor/markdownPlugins/LinearInlineCode"
 import {
   findVideoMarkdown,
   isSupportedVideoUrl,
@@ -631,17 +635,40 @@ suite("Linear Markdown", () => {
     )
   })
 
-  test("does not call a save callback for rejected source", () => {
+  test("saves a source the editor can't open byte for byte, edited as plain Markdown", () => {
     const source = "<div>Keep this source byte for byte</div>"
-    let calls = 0
-    const markdown = getCanonicalLinearMarkdown(source)
-    if (markdown !== undefined) calls += 1
-
-    assert.strictEqual(markdown, undefined)
-    assert.strictEqual(calls, 0)
     const inspection = inspectLinearMarkdown(source)
+
     assert.strictEqual(inspection.ok, false)
-    if (!inspection.ok) assert.strictEqual(inspection.source, source)
+    assert.strictEqual(inspection.document, undefined)
+    assert.strictEqual(getCanonicalLinearMarkdown(source), source)
+    assert.strictEqual(getCanonicalLinearMarkdown("Some **bold**"), "Some **bold**")
+  })
+
+  test("opens a document Markdown can't reproduce exactly and saves its closest Markdown", () => {
+    // An inline code whose Markdown drops its backticks: the round trip loses the code mark.
+    const lossyCode = LinearInlineCode.extend({
+      renderMarkdown: (
+        node: JSONContent,
+        helpers: { renderChildren: (nodes: JSONContent[]) => string },
+      ) => helpers.renderChildren(node.content || []),
+    })
+    const extensions = createLinearMarkdownExtensions().map((extension) =>
+      extension === LinearInlineCode ? lossyCode : extension,
+    )
+    const inspection = inspectLinearMarkdown("Run `npm test` now", extensions)
+
+    assert.strictEqual(inspection.ok, false)
+    if (inspection.ok) return
+    assert.strictEqual(inspection.diagnostics[0]?.code, "lossy-round-trip")
+    assert.ok(inspection.document)
+    assert.strictEqual(inspection.markdown, "Run npm test now")
+
+    const manager = new MarkdownManager({ extensions })
+    assert.strictEqual(
+      editorMarkdown(inspection.document, (document) => manager.serialize(document), extensions),
+      "Run npm test now",
+    )
   })
 })
 

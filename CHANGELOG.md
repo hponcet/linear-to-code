@@ -5,6 +5,12 @@ All notable changes to the "linear-to-code" extension will be documented in this
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
 
+## [Unreleased]
+
+### Changed
+
+- Descriptions and comments are always editable: the read-only view and its "This content is read-only to prevent Markdown data loss" warning are gone. Content whose Markdown the editor can't reproduce exactly opens in the editor as usual, and an edit saves its closest Markdown. Content the editor can't open at all (raw HTML, reference links, link titles, table alignment…) is shown and edited as plain Markdown, and saved as typed.
+
 ## [0.4.0] - 2026-09-29
 
 ### Added

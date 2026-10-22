@@ -28,7 +28,7 @@ import {
 import type { LinearWorkspace } from "src/linear/LinearWorkspaces"
 
 // The Markdown engine comes with the editor chunk, so pages without an editor never load it.
-async function getCanonicalLinearMarkdown(source: string): Promise<string | undefined> {
+async function getCanonicalLinearMarkdown(source: string): Promise<string> {
   const linearMarkdown = await import("../components/Editor/linearMarkdown")
   return linearMarkdown.getCanonicalLinearMarkdown(source)
 }
@@ -320,9 +320,7 @@ export function IssueContextProvider(props: IssueContextProviderProps) {
   ): Promise<SerializedIssue | undefined> {
     const fields = { ...updatedFields }
     if (typeof fields.description === "string") {
-      const description = await getCanonicalLinearMarkdown(fields.description)
-      if (description === undefined) return undefined
-      fields.description = description
+      fields.description = await getCanonicalLinearMarkdown(fields.description)
     }
 
     try {
@@ -350,19 +348,15 @@ export function IssueContextProvider(props: IssueContextProviderProps) {
   }
 
   async function addComment(body: string) {
-    const markdown = await getCanonicalLinearMarkdown(body)
-    if (markdown === undefined) throw new Error("Refusing to save unsupported Linear Markdown")
     await panelActions.createComment({
       issueId: issueId,
-      body: markdown,
+      body: await getCanonicalLinearMarkdown(body),
     })
     setCommentRefetch((r) => r + 1)
   }
 
   async function updateComment(commentId: string, body: string) {
-    const markdown = await getCanonicalLinearMarkdown(body)
-    if (markdown === undefined) throw new Error("Refusing to save unsupported Linear Markdown")
-    await panelActions.updateComment(commentId, markdown)
+    await panelActions.updateComment(commentId, await getCanonicalLinearMarkdown(body))
     setCommentRefetch((r) => r + 1)
   }
 
@@ -372,12 +366,10 @@ export function IssueContextProvider(props: IssueContextProviderProps) {
   }
 
   async function sendCommentReply(commentId: string, body: string) {
-    const markdown = await getCanonicalLinearMarkdown(body)
-    if (markdown === undefined) throw new Error("Refusing to save unsupported Linear Markdown")
     await panelActions.createComment({
       parentId: commentId,
       issueId: issueId,
-      body: markdown,
+      body: await getCanonicalLinearMarkdown(body),
     })
     setCommentRefetch((r) => r + 1)
   }
@@ -485,11 +477,7 @@ export function IssueContextProvider(props: IssueContextProviderProps) {
   ) {
     const canonicalFields = { ...fields }
     if (typeof canonicalFields.description === "string") {
-      const description = await getCanonicalLinearMarkdown(canonicalFields.description)
-      if (description === undefined) {
-        throw new Error("Refusing to save unsupported Linear Markdown")
-      }
-      canonicalFields.description = description
+      canonicalFields.description = await getCanonicalLinearMarkdown(canonicalFields.description)
     }
 
     await panelActions.createSubIssue(parentId, issue!.teamId!, canonicalFields)

@@ -163,19 +163,21 @@ test("keeps an invalid local draft from hiding the saved Linear description", as
   await harness.assertClean()
 })
 
-test("keeps unsupported source read-only and never starts a description mutation", async ({
+test("edits unsupported source as plain Markdown and saves it only once edited", async ({
   page,
 }) => {
   const source = "<div>Unsupported source stays byte-for-byte</div>"
-  const harness = await openIssueWebview(page, {
-    initialDescription: source,
-    expectUnsupported: true,
-  })
+  const harness = await openIssueWebview(page, { initialDescription: source })
 
-  await expect(page.getByRole("alert")).toContainText("read-only")
-  await expect(page.getByRole("document", { name: "Issue description" })).toHaveText(source)
+  const field = page.getByRole("textbox", { name: "Issue description" })
+  await expect(field).toHaveValue(source)
+  await expect(page.getByText(/read-only/i)).toHaveCount(0)
   await page.waitForTimeout(800)
   expect(await getDescriptionUpdates(page)).toEqual([])
   expect(await getIpcRequests(page, "setIssueDescriptionDraft")).toEqual([])
+
+  await field.fill(`${source}\n\nEdited as Markdown`)
+  const updates = await waitForDescriptionUpdate(page, 0)
+  expect(updates.at(-1)?.fields.description).toBe(`${source}\n\nEdited as Markdown`)
   await harness.assertClean()
 })

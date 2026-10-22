@@ -24,6 +24,7 @@ import { useEditorThemeClass } from "src/webviews/hooks/useVsCodeTheme"
 
 import {
   createLinearMarkdownExtensions,
+  editorMarkdown,
   inspectEditorDocument,
   inspectLinearMarkdown,
   trimTableCellWhitespace,
@@ -159,47 +160,61 @@ function getUploadedFileContent(file: File, assetUrl: string): JSONContent {
   }
 }
 
-function UnsupportedMarkdown(props: {
-  ariaLabel: string
-  className?: string
-  style?: React.CSSProperties
-  source: string
-  message: string
-}) {
-  const { ariaLabel, className, style, source, message } = props
+/**
+ * Markdown the editor can't open (raw HTML, reference links…): shown and edited as plain Markdown,
+ * saved as typed, so nothing of it is lost and it never stays read-only.
+ */
+function MarkdownSource(props: EditorProps & { source: string }) {
+  const { ariaLabel, className, style, source, editable = false } = props
+  const { onChange, onBlur, onValidityChange } = props
   const editorThemeClass = useEditorThemeClass()
+  const [text, setText] = useState(source)
+  const emitted = useRef(source)
+
+  // Plain Markdown is always savable.
+  useEffect(() => {
+    onValidityChange?.(true)
+  }, [onValidityChange])
+
+  // A new value from outside (Linear), not the echo of this field's own change.
+  useEffect(() => {
+    if (source === emitted.current) return
+    emitted.current = source
+    setText(source)
+  }, [source])
 
   return (
     <div className={`simple-editor-wrapper ${editorThemeClass} ${className || ""}`} style={style}>
-      <div className="linear-markdown-warning" role="alert">
-        This content is read-only to prevent Markdown data loss. {message}
-      </div>
-      <pre className="linear-markdown-source" role="document" aria-label={ariaLabel}>
-        {source}
-      </pre>
+      {editable ? (
+        <textarea
+          className="linear-markdown-source"
+          aria-label={ariaLabel}
+          spellCheck={false}
+          value={text}
+          onChange={(event) => {
+            const value = event.target.value
+            setText(value)
+            emitted.current = value
+            onChange?.(value)
+            onValidityChange?.(true)
+          }}
+          onBlur={() => onBlur?.()}
+        />
+      ) : (
+        <pre className="linear-markdown-source" role="document" aria-label={ariaLabel}>
+          {text}
+        </pre>
+      )}
     </div>
   )
 }
 
 export function Editor(props: EditorProps) {
   const source = props.value ?? ""
-  const inspection = useMemo(() => inspectLinearMarkdown(source), [source])
-
-  useEffect(() => {
-    if (!inspection.ok) props.onValidityChange?.(false)
-  }, [inspection, props.onValidityChange])
-
-  if (!inspection.ok) {
-    return (
-      <UnsupportedMarkdown
-        ariaLabel={props.ariaLabel}
-        className={props.className}
-        style={props.style}
-        source={inspection.source}
-        message={inspection.diagnostics[0]?.message || "Unsupported Linear Markdown content."}
-      />
-    )
-  }
+  // Markdown the editor can't open at all is edited as plain Markdown. Decided once: a value the
+  // field produces while it is edited never switches it under the caret.
+  const [plain] = useState(() => !inspectLinearMarkdown(source).document)
+  if (plain) return <MarkdownSource {...props} source={source} />
 
   // The validating wrapper must run before the component that mounts Tiptap.
   // eslint-disable-next-line no-use-before-define
@@ -232,6 +247,9 @@ function ValidatedEditor(props: EditorProps) {
   const activeUploadRef = useRef<AbortController | null>(null)
   const editorInstanceRef = useRef<EditorType | null>(null)
   const lastEmittedValueRef = useRef<string | undefined>(undefined)
+  // The value from Linear can't round-trip exactly: every edit then saves its closest Markdown,
+  // instead of waiting for a document Markdown reproduces exactly.
+  const lossyRef = useRef(false)
   const validityRef = useRef<boolean | undefined>(undefined)
   const editableRef = useRef(editable)
   const mentionUsersRef = useRef<MentionableUser[]>(users ?? [])
@@ -419,9 +437,9 @@ function ValidatedEditor(props: EditorProps) {
     () => inspectLinearMarkdown(value, contentExtensions),
     [contentExtensions, value],
   )
-  const initialContent = inspection.ok
-    ? inspection.document
-    : { type: "doc", content: [{ type: "paragraph" }] }
+  const [plain] = useState(() => !inspection.document)
+  // A document Markdown can't reproduce exactly opens too: an edit saves its closest Markdown.
+  const initialContent = inspection.document ?? { type: "doc", content: [{ type: "paragraph" }] }
 
   const editor = useEditor(
     {
@@ -500,22 +518,21 @@ function ValidatedEditor(props: EditorProps) {
           return
         }
 
-        const updatedInspection = inspectEditorDocument(
-          currentEditor.getJSON(),
-          (document) => currentEditor.markdown!.serialize(document),
-          contentExtensions,
-        )
-        if (!updatedInspection) {
+        const serialize = (document: object) => currentEditor.markdown!.serialize(document)
+        const markdown = lossyRef.current
+          ? editorMarkdown(currentEditor.getJSON(), serialize, contentExtensions)
+          : inspectEditorDocument(currentEditor.getJSON(), serialize, contentExtensions)?.markdown
+        if (markdown === undefined) {
           reportValidity(false)
           return
         }
 
         // A keystroke that changes nothing Markdown keeps, such as a space ending a heading, is not
         // an edit: don't save it again, and don't drop an update from Linear waiting for blur.
-        if (updatedInspection.markdown !== lastEmittedValueRef.current) {
+        if (markdown !== lastEmittedValueRef.current) {
           pendingExternalRef.current = null
-          lastEmittedValueRef.current = updatedInspection.markdown
-          onChangeRef.current?.(updatedInspection.markdown)
+          lastEmittedValueRef.current = markdown
+          onChangeRef.current?.(markdown)
         }
         reportValidity(true)
       },
@@ -572,8 +589,11 @@ function ValidatedEditor(props: EditorProps) {
   }, [editable, editor, inspection])
 
   useEffect(() => {
-    reportValidity(inspection.ok)
-    if (!inspection.ok || value === lastEmittedValueRef.current) return
+    // The editor's own value stays savable: exact, or its closest Markdown in a lossy document.
+    if (value === lastEmittedValueRef.current) return
+    lossyRef.current = !inspection.ok
+    reportValidity(inspection.document !== undefined)
+    if (!inspection.document) return
 
     const external = { value, document: inspection.document }
     if (
@@ -624,17 +644,7 @@ function ValidatedEditor(props: EditorProps) {
     void update.panelActions.openExternalUrl(href)
   }
 
-  if (!inspection.ok) {
-    return (
-      <UnsupportedMarkdown
-        ariaLabel={ariaLabel}
-        className={className}
-        style={style}
-        source={inspection.source}
-        message={inspection.diagnostics[0]?.message || "Unsupported Linear Markdown content."}
-      />
-    )
-  }
+  if (plain) return <MarkdownSource {...props} source={value} />
 
   return (
     <div

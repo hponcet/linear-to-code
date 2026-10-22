@@ -104,7 +104,8 @@ export function IssueContent() {
     const savedDescription = issue.description || ""
     const restored = restoreDescriptionDraft(savedDescription, draft)
     const restoredDescription = restored.description
-    const restoredDescriptionIsValid = inspectLinearMarkdown(restoredDescription).ok
+    const restoredDescriptionIsValid =
+      inspectLinearMarkdown(restoredDescription).document !== undefined
 
     initializedIssueId.current = issue.id
     currentDescription.current = restoredDescription

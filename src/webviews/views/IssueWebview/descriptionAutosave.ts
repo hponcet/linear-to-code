@@ -3,7 +3,7 @@ import { inspectLinearMarkdown } from "src/webviews/components/Editor/linearMark
 export type DescriptionAutosave = ReturnType<typeof createDescriptionAutosave>
 
 export function restoreDescriptionDraft(savedDescription: string, draft?: string) {
-  if (draft === undefined || inspectLinearMarkdown(draft).ok) {
+  if (draft === undefined || inspectLinearMarkdown(draft).document !== undefined) {
     return { description: draft ?? savedDescription, rejectedDraft: undefined }
   }
 

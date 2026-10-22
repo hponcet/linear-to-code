@@ -16,17 +16,9 @@ import type { Ipc } from "src/types/ActionMessage"
 import type { IssueSyncPayload } from "src/types/IssueSync"
 import type { MyIssuesView } from "src/views/myIssues"
 
-function requireCanonicalLinearMarkdown(source: string): string {
-  const markdown = getCanonicalLinearMarkdown(source)
-  if (markdown === undefined) {
-    throw new Error("Refusing to save unsupported Linear Markdown")
-  }
-  return markdown
-}
-
 function validateDescription<T extends { description?: unknown }>(fields: T): T {
   return typeof fields.description === "string"
-    ? { ...fields, description: requireCanonicalLinearMarkdown(fields.description) }
+    ? { ...fields, description: getCanonicalLinearMarkdown(fields.description) }
     : fields
 }
 
@@ -120,11 +112,11 @@ export async function handleLinearIpcMessage(
     }
     case "createComment": {
       const { type: _type, _ipcReqId, ...input } = msg
-      await service.createComment({ ...input, body: requireCanonicalLinearMarkdown(input.body) })
+      await service.createComment({ ...input, body: getCanonicalLinearMarkdown(input.body) })
       return { handled: true, payload: undefined }
     }
     case "updateComment": {
-      await service.updateComment(msg.commentId, requireCanonicalLinearMarkdown(msg.body))
+      await service.updateComment(msg.commentId, getCanonicalLinearMarkdown(msg.body))
       return { handled: true, payload: undefined }
     }
     case "deleteComment": {

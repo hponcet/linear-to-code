@@ -953,18 +953,18 @@ for (const [name, source] of [
     "![private](https://uploads.linear.app/image.png?X-Goog-Expires=60&X-Goog-Signature=secret)",
   ],
 ] as const) {
-  test(`preserves ${name} and blocks every save`, async ({ page }) => {
-    const harness = await openIssueWebview(page, {
-      initialDescription: source,
-      expectUnsupported: true,
-    })
+  test(`edits ${name} as plain Markdown, saved as typed once edited`, async ({ page }) => {
+    const harness = await openIssueWebview(page, { initialDescription: source })
 
-    await expect(page.getByRole("alert")).toContainText("read-only")
-    await expect(page.getByRole("document", { name: "Issue description" })).toHaveText(source)
-    await expect(page.getByRole("textbox", { name: "Issue description" })).toHaveCount(0)
+    const field = page.getByRole("textbox", { name: "Issue description" })
+    await expect(field).toHaveValue(source)
+    await expect(page.getByText(/read-only/i)).toHaveCount(0)
     await page.waitForTimeout(1_000)
     expect(await getDescriptionUpdates(page)).toEqual([])
     expect(await getIpcRequests(page, "linearUpdateIssue")).toEqual([])
+
+    await field.fill(`${source}\n\nEdited`)
+    await expectDescriptionSave(page, 0, `${source}\n\nEdited`)
     await harness.assertClean()
   })
 }
