@@ -1,0 +1,38 @@
+{
+  "name": "linear-to-code",
+  "version": "0.4.0",
+  "description": "The Linear issue page of the Linear to Code extension, embeddable in an Electron app: its webview and the main-process host answering it.",
+  "license": "MIT",
+  "author": "Hugues Poncet",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hponcet/linear-manager.git",
+    "directory": "embed"
+  },
+  "keywords": [
+    "linear",
+    "electron",
+    "issue",
+    "webview"
+  ],
+  "main": "./dist/host.cjs",
+  "types": "./dist/contract.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/host.cjs"
+    },
+    "./webview/*": "./dist/webview/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "cd .. && rm -rf embed/dist && npx --no-install tsc -p tsconfig.json --noEmit && npx --no-install cross-env NODE_ENV=production webpack -c embed/webpack.config.cjs && npx --no-install tsc src/embedded/contract.ts --declaration --emitDeclarationOnly --skipLibCheck --outDir embed/dist",
+    "prepublishOnly": "node -e \"if (require('./package.json').version !== require('../package.json').version) { console.error('embed/package.json must have the extension version'); process.exit(1) }\" && npm run build"
+  }
+}
