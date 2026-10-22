@@ -1,18 +1,13 @@
-.env
-.env.*
-.vscode/**
-.vscode-test/**
-dist-webviews-dev/**
-out/**
-node_modules/**
-src/**
-.gitignore
-.yarnrc
-webpack.config.js
-vsc-extension-quickstart.md
-**/tsconfig.json
-**/eslint.config.mjs
-**/*.map
-**/*.ts
-**/.vscode-test.*
-embed/**
+# Allowlist: the .vsix ships what the extension runs (dist/, resources/) and its marketplace page,
+# never the repository's dev files (graphify-out, e2e, .claude, .cache, embed/…). vsce applies the
+# "!" patterns over every other rule, its own defaults included: name the file types, not folders.
+**
+!dist/**/*.js
+!dist/**/*.css
+!resources/**/*.png
+!resources/**/*.svg
+!resources/**/*.ttf
+!package.json
+!README.md
+!CHANGELOG.md
+!LICENSE

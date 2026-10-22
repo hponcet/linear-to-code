@@ -10,7 +10,8 @@
 - Use `npm`; the repository enforces it during installation.
 - Run `npm run check:types && npm run lint && npm run test` before finishing a code change. Also run `npm run lint:styles` when CSS or SCSS files change.
 - Add a focused Mocha test for new pure logic and regression fixes. Do not call the real Linear API in tests.
-- `embed/` is the npm package `linear-to-code` (the issue page and its host for an Electron app, entry `src/embedded/`): `npm run build` there. Keep `embed/**` in `.vscodeignore` so the extension package never changes.
+- `embed/` is the npm package `linear-to-code` (the issue page and its host for an Electron app, entry `src/embedded/`): `npm run build` there.
+- `.vscodeignore` is an allowlist: the `.vsix` ships `dist/` (js, css), `resources/` (png, svg, ttf), `package.json`, `README.md`, `CHANGELOG.md` and `LICENSE` only. Allow a new file type there when the extension starts to need it, and check with `npx vsce ls`.
 - Update `CHANGELOG.md` for user-visible features and fixes, but not contributor-only configuration changes.
 
 ## Ponytail
