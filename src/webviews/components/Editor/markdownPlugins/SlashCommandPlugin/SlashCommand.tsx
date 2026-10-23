@@ -16,6 +16,8 @@ import {
   DropdownMenuTrigger,
 } from "src/webviews/components/Editor/components/tiptap-ui-primitive/dropdown-menu"
 
+import { floatSuggestionMenu } from "../helpers/floatSuggestionMenu"
+
 import type { LinearEditorCommand } from "./linearEditorCommands"
 import type { Editor } from "@tiptap/core"
 import type { SuggestionKeyDownProps, SuggestionProps } from "@tiptap/suggestion"
@@ -158,15 +160,7 @@ export function createSlashCommand(commands: LinearEditorCommand[]) {
           render: () => {
             let component: ReactRenderer<SlashCommandListRef> | null = null
 
-            const position = (clientRect?: (() => DOMRect | null) | null) => {
-              const element = component?.element as HTMLElement | undefined
-              const rect = clientRect?.()
-              if (!element || !rect) return
-              element.style.position = "fixed"
-              element.style.left = `${rect.left}px`
-              element.style.top = `${rect.bottom + 4}px`
-              element.style.zIndex = "1000"
-            }
+            let menu: ReturnType<typeof floatSuggestionMenu> | null = null
 
             return {
               onStart: (props) => {
@@ -175,17 +169,20 @@ export function createSlashCommand(commands: LinearEditorCommand[]) {
                   editor: props.editor,
                 })
                 document.body.appendChild(component.element)
-                position(props.clientRect)
+                menu = floatSuggestionMenu(component.element as HTMLElement)
+                menu.move(props.clientRect)
               },
               onUpdate: (props) => {
                 component?.updateProps(props)
-                position(props.clientRect)
+                menu?.move(props.clientRect)
               },
               onKeyDown: (props) => {
                 if (props.event.key === "Escape") return true
                 return component?.ref?.onKeyDown(props) ?? false
               },
               onExit: () => {
+                menu?.stop()
+                menu = null
                 component?.element.remove()
                 component?.destroy()
                 component = null

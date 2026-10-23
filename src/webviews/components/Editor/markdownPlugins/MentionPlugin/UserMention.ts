@@ -13,7 +13,8 @@ import {
   MentionSuggestionOptions,
 } from "./mentionSuggestions"
 
-import type { Editor } from "@tiptap/core"
+import { floatSuggestionMenu } from "../helpers/floatSuggestionMenu"
+
 import type { SuggestionProps } from "@tiptap/suggestion"
 
 export const UserMention = LinearUserTagMention
@@ -82,6 +83,7 @@ export function createUserMentionExtension(options: MentionSuggestionOptions) {
       },
       render: () => {
         let component: ReactRenderer<MentionListRef> | null = null
+        let menu: ReturnType<typeof floatSuggestionMenu> | null = null
 
         const isCurrent = (props: SuggestionProps<MentionSuggestionItem>) => {
           const state = pluginKey.getState(props.editor.state)
@@ -94,19 +96,6 @@ export function createUserMentionExtension(options: MentionSuggestionOptions) {
           )
         }
 
-        const updatePosition = (editor: Editor, clientRect?: (() => DOMRect | null) | null) => {
-          const element = component?.element as HTMLElement | undefined
-          const rect = clientRect?.()
-          if (!element || !rect) {
-            return
-          }
-
-          element.style.position = "fixed"
-          element.style.left = `${rect.left}px`
-          element.style.top = `${rect.bottom + 4}px`
-          element.style.zIndex = "1000"
-        }
-
         return {
           onStart: (props: SuggestionProps<MentionSuggestionItem>) => {
             if (!isCurrent(props)) return
@@ -116,12 +105,13 @@ export function createUserMentionExtension(options: MentionSuggestionOptions) {
             })
 
             document.body.appendChild(component.element)
-            updatePosition(props.editor, props.clientRect)
+            menu = floatSuggestionMenu(component.element as HTMLElement)
+            menu.move(props.clientRect)
           },
           onUpdate: (props: SuggestionProps<MentionSuggestionItem>) => {
             if (!isCurrent(props)) return
             component?.updateProps(props)
-            updatePosition(props.editor, props.clientRect)
+            menu?.move(props.clientRect)
           },
           onKeyDown: (props) => {
             if (props.event.key === "Escape") {
@@ -131,6 +121,8 @@ export function createUserMentionExtension(options: MentionSuggestionOptions) {
             return component?.ref?.onKeyDown(props) ?? false
           },
           onExit: () => {
+            menu?.stop()
+            menu = null
             component?.element.remove()
             component?.destroy()
             component = null
