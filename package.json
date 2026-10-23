@@ -18,6 +18,7 @@
     "------------ RUN ---------------------": "",
     "vscode:package": "vsce package",
     "ovsx:publish": "node scripts/ovsx-publish.cjs",
+    "publish:all": "node scripts/publish-all.cjs",
     "vscode:prepublish": "cross-env NODE_ENV=production npm run package",
     "compile": "webpack -c webpack.extension.js",
     "watch": "cross-env NODE_ENV=development sh -c 'ulimit -n 65536 2>/dev/null || true; npm-run-all --parallel watch:extension watch:react'",
