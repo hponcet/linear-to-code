@@ -20,7 +20,8 @@ function parseHttpsUrl(url: string): { host: string; path: string } | null {
 function detectProvider(host: string): GitProviderId | null {
   const normalized = host.toLowerCase()
   if (normalized === "github.com") return "github"
-  if (normalized === "bitbucket.org") return "bitbucket"
+  // Bitbucket Cloud also serves SSH from subdomains (ssh., altssh.), sometimes on port 443.
+  if (/(^|\.)bitbucket\.org(:\d+)?$/.test(normalized)) return "bitbucket"
   if (normalized === "gitlab.com" || normalized.includes("gitlab")) return "gitlab"
   return null
 }

@@ -38,6 +38,29 @@ suite("parseRemoteUrl", () => {
     })
   })
 
+  test("parses Bitbucket Cloud SSH hosts", () => {
+    for (const url of [
+      "git@bitbucket.org:workspace/repo.git",
+      "git@ssh.bitbucket.org:workspace/repo.git",
+      "ssh://git@altssh.bitbucket.org:443/workspace/repo.git",
+    ]) {
+      assert.deepStrictEqual(
+        parseRemoteUrl(url, "bitbucket"),
+        { provider: "bitbucket", owner: "workspace", repo: "repo" },
+        url,
+      )
+    }
+  })
+
+  test("rejects hosts that only look like Bitbucket Cloud", () => {
+    for (const url of [
+      "git@evilbitbucket.org:workspace/repo.git",
+      "git@bitbucket.org.example.com:workspace/repo.git",
+    ]) {
+      assert.strictEqual(parseRemoteUrl(url, "bitbucket"), null, url)
+    }
+  })
+
   test("uses gitlab fallback provider for self-hosted remotes", () => {
     assert.deepStrictEqual(parseRemoteUrl("git@git.company.com:group/project.git", "gitlab"), {
       provider: "gitlab",
