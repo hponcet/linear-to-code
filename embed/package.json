@@ -1,6 +1,6 @@
 {
   "name": "linear-to-code",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "The Linear issue page of the Linear to Code extension, embeddable in an Electron app: its webview and the main-process host answering it.",
   "license": "MIT",
   "author": "Hugues Poncet",
