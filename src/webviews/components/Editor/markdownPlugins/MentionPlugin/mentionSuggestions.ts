@@ -23,10 +23,12 @@ export type MentionSuggestionOptions = {
   searchMentions?: (query: string) => Promise<MentionSearchResult[]>
 }
 
+// A user is mentioned by their profile URL: Linear's API turns it into a mention that notifies
+// them, while it stores a <user> tag as plain text.
 export function getMentionSuggestionAttributes(item: MentionSuggestionItem) {
-  const canonical = item.kind === "user" ? null : parseLinearMentionUrl(item.resourceUrl)
+  const canonical = item.kind === "issue" ? null : parseLinearMentionUrl(item.resourceUrl)
 
-  if (canonical?.kind === item.kind && item.kind !== "issue") {
+  if (canonical?.kind === item.kind) {
     return { ...canonical, notify: false }
   }
 
@@ -34,8 +36,8 @@ export function getMentionSuggestionAttributes(item: MentionSuggestionItem) {
     kind: item.kind,
     id: item.id,
     label: item.label,
-    resourceUrl: item.kind === "user" ? null : item.resourceUrl,
-    notify: item.kind === "user",
+    resourceUrl: item.resourceUrl,
+    notify: false,
   }
 }
 

@@ -330,17 +330,16 @@ const mentionCases = [
       kind: "user",
       id: "22222222-2222-4222-8222-222222222222",
       label: "edited-user",
-      resourceUrl: null,
+      resourceUrl: "https://linear.app/e2e/profiles/edited-user",
     },
-    editedMarkdown: '<user id="22222222-2222-4222-8222-222222222222" notify>edited-user</user>',
+    editedMarkdown: "https://linear.app/e2e/profiles/edited-user",
     recreated: {
       kind: "user",
       id: "33333333-3333-4333-8333-333333333333",
       label: "recreated-user",
-      resourceUrl: null,
+      resourceUrl: "https://linear.app/e2e/profiles/recreated-user",
     },
-    recreatedMarkdown:
-      '<user id="33333333-3333-4333-8333-333333333333" notify>recreated-user</user>',
+    recreatedMarkdown: "https://linear.app/e2e/profiles/recreated-user",
   },
   ...(["issue", "project", "document", "cycle", "milestone", "view", "initiative"] as const).map(
     (kind) => {

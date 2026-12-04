@@ -1,5 +1,6 @@
 import * as assert from "assert"
 
+import { inspectLinearMarkdown } from "../../webviews/components/Editor/linearMarkdown"
 import { serializeLinearIssueTag } from "../../webviews/components/Editor/markdownPlugins/MentionPlugin/LinearUserTag"
 import {
   getMentionSuggestionAttributes,
@@ -69,6 +70,22 @@ suite("mention suggestions", () => {
         notify: false,
       },
     )
+  })
+
+  test("mentions a user by the profile URL Linear turns into a mention", () => {
+    const attributes = getMentionSuggestionAttributes({
+      kind: "user",
+      id: "11111111-1111-4111-8111-111111111111",
+      label: "Ada",
+      resourceUrl: localUser.profileUrl,
+    })
+    const inspection = inspectLinearMarkdown(localUser.profileUrl)
+
+    assert.ok(inspection.ok)
+    assert.strictEqual(inspection.markdown, localUser.profileUrl)
+    const { mentionSuggestionChar: _char, ...parsed } =
+      inspection.document.content?.[0]?.content?.[0]?.attrs ?? {}
+    assert.deepStrictEqual(parsed, attributes)
   })
 
   test("falls back to local users when asynchronous search fails", async () => {

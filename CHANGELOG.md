@@ -16,6 +16,7 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 - Sending, replying to, or saving a comment is no longer blocked by its formatting, such as a list whose Markdown the editor can't reproduce exactly: the comment is sent as its closest Markdown.
 - The `@` mention and `/` command menus stay inside the window: near the bottom they open above the caret, and near an edge they shift back into view.
 - Creating, finding, and listing Bitbucket pull requests works when the remote uses `ssh.bitbucket.org` or `altssh.bitbucket.org`, instead of showing "Could not parse the git remote URL for this repository."
+- An `@` user mention now shows as a mention in Linear and notifies the user, instead of appearing there as raw `<user id="…">` text.
 - A description that starts with a horizontal rule (`---`) and contains another one opens as usual, instead of being taken for front matter.
 
 ## [0.4.0] - 2026-09-29
