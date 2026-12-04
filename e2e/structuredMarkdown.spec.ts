@@ -937,10 +937,12 @@ for (const providerCase of [
   })
 }
 
-for (const [name, source] of [
+const DOCUMENT_END = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End"
+
+for (const [name, source, kept = source] of [
   ["raw HTML", "<div>Keep this source byte for byte</div>"],
   ["an unsafe command link", "[unsafe](command:workbench.action.closeWindow)"],
-  ["malformed details", "+++ Missing close\n\nContent"],
+  ["malformed details", "+++ Missing close\n\nContent", "+++ Missing close"],
   ["an invalid table", "| A |\n| --- |\n| x | y |"],
   ["a link destination title", '[link](https://example.com "Not portable")'],
   ["an image destination title", '![image](https://example.com/image.png "Not portable")'],
@@ -953,18 +955,20 @@ for (const [name, source] of [
     "![private](https://uploads.linear.app/image.png?X-Goog-Expires=60&X-Goog-Signature=secret)",
   ],
 ] as const) {
-  test(`edits ${name} as plain Markdown, saved as typed once edited`, async ({ page }) => {
+  test(`opens ${name} in the editor, kept as written and saved as typed`, async ({ page }) => {
     const harness = await openIssueWebview(page, { initialDescription: source })
 
-    const field = page.getByRole("textbox", { name: "Issue description" })
-    await expect(field).toHaveValue(source)
+    const editor = page.getByRole("textbox", { name: "Issue description" })
+    await expect(editor.locator("pre.linear-raw-markdown")).toHaveText(kept)
     await expect(page.getByText(/read-only/i)).toHaveCount(0)
     await page.waitForTimeout(1_000)
     expect(await getDescriptionUpdates(page)).toEqual([])
     expect(await getIpcRequests(page, "linearUpdateIssue")).toEqual([])
 
-    await field.fill(`${source}\n\nEdited`)
-    await expectDescriptionSave(page, 0, `${source}\n\nEdited`)
+    await editor.click()
+    await page.keyboard.press(DOCUMENT_END)
+    await page.keyboard.type(" edited")
+    await expectDescriptionSave(page, 0, `${source} edited`)
     await harness.assertClean()
   })
 }

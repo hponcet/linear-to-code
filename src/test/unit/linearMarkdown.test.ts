@@ -533,6 +533,8 @@ suite("Linear Markdown", () => {
 
       assert.strictEqual(inspection.source, markdown)
       assert.ok(inspection.diagnostics.some((diagnostic) => diagnostic.code === code))
+      // The editor still opens it, and saves the same text: only blank lines between blocks change.
+      assert.strictEqual(inspection.markdown.replace(/\n+/g, "\n"), markdown.replace(/\n+/g, "\n"))
     })
   })
 
@@ -635,14 +637,63 @@ suite("Linear Markdown", () => {
     )
   })
 
-  test("saves a source the editor can't open byte for byte, edited as plain Markdown", () => {
-    const source = "<div>Keep this source byte for byte</div>"
+  test("opens Markdown it can't reproduce, keeping only those blocks as written", () => {
+    const kept = '<div dir="auto">Keep this</div>\n\n| A | B |\n| :-- | --: |\n| 1 | 2 |'
+    const source = `Intro **bold**\n\n${kept}\n\n- item`
     const inspection = inspectLinearMarkdown(source)
 
     assert.strictEqual(inspection.ok, false)
-    assert.strictEqual(inspection.document, undefined)
+    assert.deepStrictEqual(inspection.document.content, [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Intro " },
+          { type: "text", text: "bold", marks: [{ type: "bold" }] },
+        ],
+      },
+      { type: "linearRawMarkdown", content: [{ type: "text", text: kept }] },
+      {
+        type: "bulletList",
+        content: [
+          {
+            type: "listItem",
+            content: [{ type: "paragraph", content: [{ type: "text", text: "item" }] }],
+          },
+        ],
+      },
+    ])
     assert.strictEqual(getCanonicalLinearMarkdown(source), source)
+    assert.deepStrictEqual(inspectLinearMarkdown(inspection.markdown).document, inspection.document)
     assert.strictEqual(getCanonicalLinearMarkdown("Some **bold**"), "Some **bold**")
+  })
+
+  test("keeps a block the schema refuses, or a reference link, as written", () => {
+    for (const [source, kept] of [
+      ["Before\n\n>\n\nAfter", ">"],
+      ["* a\n* # Heading\n\nAfter", "* a\n* # Heading"],
+      ["See [docs][1]\n\n[1]: https://example.com", "See [docs][1]\n\n[1]: https://example.com"],
+      ["* item\n<div>after the list</div>", "<div>after the list</div>"],
+      ["> quote\n<div>after the quote</div>", "<div>after the quote</div>"],
+    ]) {
+      const inspection = inspectLinearMarkdown(source)
+      assert.ok(
+        inspection.ok || !inspection.diagnostics.some(({ code }) => code === "lossy-round-trip"),
+        source,
+      )
+      // A block of its own: not taken into the list or the quote before it.
+      assert.ok(
+        inspection.document.content?.some(({ type }) => type === "linearRawMarkdown"),
+        source,
+      )
+      const raw = findNodes(inspection.document, "linearRawMarkdown")
+      assert.deepStrictEqual(raw, [
+        { type: "linearRawMarkdown", content: [{ type: "text", text: kept }] },
+      ])
+    }
+  })
+
+  test("opens a document that only starts with a horizontal rule as usual", () => {
+    assert.strictEqual(inspectLinearMarkdown("---\n\nIntro\n\n---\n\nEnd").ok, true)
   })
 
   test("opens a document Markdown can't reproduce exactly and saves its closest Markdown", () => {

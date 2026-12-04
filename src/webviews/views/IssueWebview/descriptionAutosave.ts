@@ -1,14 +1,4 @@
-import { inspectLinearMarkdown } from "src/webviews/components/Editor/linearMarkdown"
-
 export type DescriptionAutosave = ReturnType<typeof createDescriptionAutosave>
-
-export function restoreDescriptionDraft(savedDescription: string, draft?: string) {
-  if (draft === undefined || inspectLinearMarkdown(draft).document !== undefined) {
-    return { description: draft ?? savedDescription, rejectedDraft: undefined }
-  }
-
-  return { description: savedDescription, rejectedDraft: draft }
-}
 
 export function createDescriptionAutosave(save: (value: string) => Promise<boolean>, delay = 750) {
   let timer: ReturnType<typeof setTimeout> | undefined

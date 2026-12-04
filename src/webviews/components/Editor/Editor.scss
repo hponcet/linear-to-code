@@ -45,6 +45,17 @@
   resize: vertical;
 }
 
+.tiptap.ProseMirror pre.linear-raw-markdown {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed var(--vscode-widget-border);
+  border-radius: 0.375rem;
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+
 .linear-editor-file-input,
 .linear-editor-date-input {
   position: fixed;

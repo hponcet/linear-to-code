@@ -2,6 +2,8 @@ import { Component } from "react"
 
 type ErrorBoundaryProps = {
   children: React.ReactNode
+  /** Shown instead of the children once they fail. */
+  fallback?: React.ReactNode
 }
 
 type ErrorBoundaryState = {
@@ -26,8 +28,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   override render() {
     if (this.state.hasError) {
-      // You can render any custom fallback UI
-      return <h1>Something went wrong.</h1>
+      return this.props.fallback ?? <h1>Something went wrong.</h1>
     }
 
     return this.props.children

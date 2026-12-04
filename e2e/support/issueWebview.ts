@@ -86,7 +86,6 @@ export type IssueWebviewOptions = {
   mockEmbedDocuments?: string[]
   mockMediaRequests?: string[]
   mockYouTubeIframeApi?: boolean
-  expectUnsupported?: boolean
 }
 
 export type IssueWebviewHarness = {
@@ -491,11 +490,7 @@ export async function openIssueWebview(
   )
 
   await page.goto("/e2e/issue.html")
-  if (options.expectUnsupported) {
-    await expect(page.getByRole("document", { name: "Issue description" })).toBeVisible()
-  } else {
-    await expect(page.getByRole("textbox", { name: "Issue description" })).toBeVisible()
-  }
+  await expect(page.getByRole("textbox", { name: "Issue description" })).toBeVisible()
 
   return {
     runtimeErrors,

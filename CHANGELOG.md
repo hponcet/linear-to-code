@@ -9,13 +9,14 @@ Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how 
 
 ### Changed
 
-- Descriptions and comments are always editable: the read-only view and its "This content is read-only to prevent Markdown data loss" warning are gone. Content whose Markdown the editor can't reproduce exactly opens in the editor as usual, and an edit saves its closest Markdown. Content the editor can't open at all (raw HTML, reference links, link titles, table alignment…) is shown and edited as plain Markdown, and saved as typed.
+- Descriptions and comments are always editable: the read-only view and its "This content is read-only to prevent Markdown data loss" warning are gone. Content whose Markdown the editor can't reproduce exactly opens in the editor as usual, and an edit saves its closest Markdown. Content the editor can't reproduce (raw HTML, reference links, link titles, table alignment…) no longer turns the whole field into plain Markdown: the editor always opens, and only those blocks are shown as their Markdown source, editable and saved as written. A local draft is always restored.
 
 ### Fixed
 
 - Sending, replying to, or saving a comment is no longer blocked by its formatting, such as a list whose Markdown the editor can't reproduce exactly: the comment is sent as its closest Markdown.
 - The `@` mention and `/` command menus stay inside the window: near the bottom they open above the caret, and near an edge they shift back into view.
 - Creating, finding, and listing Bitbucket pull requests works when the remote uses `ssh.bitbucket.org` or `altssh.bitbucket.org`, instead of showing "Could not parse the git remote URL for this repository."
+- A description that starts with a horizontal rule (`---`) and contains another one opens as usual, instead of being taken for front matter.
 
 ## [0.4.0] - 2026-09-29
 

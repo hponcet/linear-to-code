@@ -1,19 +1,9 @@
 import * as assert from "assert"
 
 import { updateIssueDescriptionDrafts } from "../../vscStates"
-import {
-  createDescriptionAutosave,
-  restoreDescriptionDraft,
-} from "../../webviews/views/IssueWebview/descriptionAutosave"
+import { createDescriptionAutosave } from "../../webviews/views/IssueWebview/descriptionAutosave"
 
 suite("description autosave", () => {
-  test("does not let an invalid local draft replace the saved Linear description", () => {
-    assert.deepStrictEqual(restoreDescriptionDraft("Saved Linear description", "+++ \n\n+++"), {
-      description: "Saved Linear description",
-      rejectedDraft: "+++ \n\n+++",
-    })
-  })
-
   test("updates one persisted issue draft without replacing siblings", () => {
     const drafts = { "issue-a": "A", "issue-b": "B" }
 

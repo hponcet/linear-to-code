@@ -1,17 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Editor } from "src/webviews/components/Editor/Editor"
-import { inspectLinearMarkdown } from "src/webviews/components/Editor/linearMarkdown"
 import { EmojiPicker } from "src/webviews/components/EmojiPicker/EmojiPicker"
 import { IssueTitleInput } from "src/webviews/components/Input/IssueTitleInput"
 import { IssueParent } from "src/webviews/components/IssueParent/IssueParent"
 import { useIssueContext } from "src/webviews/contexts/IssueContext"
 import { vscApi } from "src/webviews/hooks/useRequestDataUpdate"
 
-import {
-  createDescriptionAutosave,
-  DescriptionAutosave,
-  restoreDescriptionDraft,
-} from "./descriptionAutosave"
+import { createDescriptionAutosave, DescriptionAutosave } from "./descriptionAutosave"
 
 export function IssueContent() {
   const { issue, update } = useIssueContext()
@@ -19,7 +14,6 @@ export function IssueContent() {
   const [draftsLoading, setDraftsLoading] = useState(true)
   const [draftLoadError, setDraftLoadError] = useState<string | undefined>(undefined)
   const [draftPersistenceError, setDraftPersistenceError] = useState<string | undefined>(undefined)
-  const [rejectedDraft, setRejectedDraft] = useState<string | undefined>(undefined)
   const [draftLoadAttempt, setDraftLoadAttempt] = useState(0)
   const [description, setDescription] = useState(issue.description || "")
   const currentDescription = useRef(description)
@@ -51,7 +45,6 @@ export function IssueContent() {
   useEffect(() => {
     let active = true
     setDraft(undefined)
-    setRejectedDraft(undefined)
     setDraftsLoading(true)
     setDraftLoadError(undefined)
     void vscApi.postMessage({ type: "getIssueDescriptionDraft", issueId: issue.id }).then(
@@ -102,20 +95,16 @@ export function IssueContent() {
     if (draftsLoading || draftLoadError || initializedIssueId.current === issue.id) return
 
     const savedDescription = issue.description || ""
-    const restored = restoreDescriptionDraft(savedDescription, draft)
-    const restoredDescription = restored.description
-    const restoredDescriptionIsValid =
-      inspectLinearMarkdown(restoredDescription).document !== undefined
+    // Every draft opens in the editor: Markdown it can't reproduce is kept as written.
+    const restoredDescription = draft ?? savedDescription
 
     initializedIssueId.current = issue.id
     currentDescription.current = restoredDescription
-    descriptionIsDirty.current =
-      restored.rejectedDraft === undefined && draft !== undefined && draft !== savedDescription
-    descriptionIsValid.current = restoredDescriptionIsValid
-    setRejectedDraft(restored.rejectedDraft)
+    descriptionIsDirty.current = draft !== undefined && draft !== savedDescription
+    descriptionIsValid.current = true
     setDescription(restoredDescription)
 
-    if (descriptionIsDirty.current && restoredDescriptionIsValid) {
+    if (descriptionIsDirty.current) {
       autosaveRef.current?.schedule(restoredDescription)
     }
 
@@ -167,29 +156,9 @@ export function IssueContent() {
         </div>
       ) : null}
       {draftPersistenceError ? <div role="alert">{draftPersistenceError}</div> : null}
-      {rejectedDraft !== undefined ? (
-        <div role="alert">
-          A local draft contains invalid Linear Markdown. The saved Linear description is shown, and
-          the draft has not been deleted.{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setRejectedDraft(undefined)
-              setDraft(undefined)
-              persistDraft(null)
-            }}
-          >
-            Discard local draft
-          </button>
-          <details>
-            <summary>View local draft</summary>
-            <pre>{rejectedDraft}</pre>
-          </details>
-        </div>
-      ) : null}
       <Editor
         value={description}
-        editable={!draftsLoading && !draftLoadError && rejectedDraft === undefined}
+        editable={!draftsLoading && !draftLoadError}
         ariaLabel="Issue description"
         onChange={updateDescription}
         onBlur={() => {

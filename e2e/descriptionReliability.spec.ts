@@ -136,48 +136,22 @@ test("restores a draft after a network failure and retries it successfully", asy
   await restoredPage.close()
 })
 
-test("keeps an invalid local draft from hiding the saved Linear description", async ({ page }) => {
-  const savedDescription = "## Saved Linear description\n\nAll supported features stay visible."
+test("restores a local draft the editor can't reproduce, keeping it as written", async ({
+  page,
+}) => {
+  const draft = "<div>Unsaved draft</div>\n\nStill editable"
   const harness = await openIssueWebview(page, {
-    initialDescription: savedDescription,
-    initialDraft: "+++ \n\n+++",
-    expectUnsupported: true,
+    initialDescription: "Saved description",
+    initialDraft: draft,
   })
 
-  const reader = page.getByRole("document", { name: "Issue description" })
-  await expect(reader).toHaveText(/Saved Linear description.*All supported features stay visible/s)
-  await expect(page.getByText(/content is read-only to prevent Markdown data loss/i)).toHaveCount(0)
-  await expect(page.getByRole("alert")).toContainText(
-    "local draft contains invalid Linear Markdown",
-  )
-  expect(await getDescriptionUpdates(page)).toEqual([])
-
-  await page.getByRole("button", { name: "Discard local draft" }).click()
-  await expect(page.getByRole("textbox", { name: "Issue description" })).toHaveText(
-    /Saved Linear description.*All supported features stay visible/s,
-  )
+  const editor = page.getByRole("textbox", { name: "Issue description" })
+  await expect(editor.locator("pre.linear-raw-markdown")).toHaveText("<div>Unsaved draft</div>")
+  await expect(editor).toContainText("Still editable")
+  const updates = await waitForDescriptionUpdate(page, 0)
+  expect(updates.at(-1)?.fields.description).toBe(draft)
   await expect
     .poll(async () => (await getIpcRequests(page, "setIssueDescriptionDraft")).at(-1)?.value)
     .toBeNull()
-  expect(await getDescriptionUpdates(page)).toEqual([])
-  await harness.assertClean()
-})
-
-test("edits unsupported source as plain Markdown and saves it only once edited", async ({
-  page,
-}) => {
-  const source = "<div>Unsupported source stays byte-for-byte</div>"
-  const harness = await openIssueWebview(page, { initialDescription: source })
-
-  const field = page.getByRole("textbox", { name: "Issue description" })
-  await expect(field).toHaveValue(source)
-  await expect(page.getByText(/read-only/i)).toHaveCount(0)
-  await page.waitForTimeout(800)
-  expect(await getDescriptionUpdates(page)).toEqual([])
-  expect(await getIpcRequests(page, "setIssueDescriptionDraft")).toEqual([])
-
-  await field.fill(`${source}\n\nEdited as Markdown`)
-  const updates = await waitForDescriptionUpdate(page, 0)
-  expect(updates.at(-1)?.fields.description).toBe(`${source}\n\nEdited as Markdown`)
   await harness.assertClean()
 })

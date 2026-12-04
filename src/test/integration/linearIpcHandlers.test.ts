@@ -327,25 +327,25 @@ suite("linearIpcHandlers integration", () => {
     assert.strictEqual(createCommentCalled, true)
   })
 
-  test("rejects unsupported Markdown before every content mutation", async () => {
-    let mutationCalls = 0
+  test("saves Markdown the editor can't reproduce as written in every content mutation", async () => {
+    const mutations: unknown[][] = []
     const service = createMockService({
-      updateIssue: async () => {
-        mutationCalls += 1
+      updateIssue: async (...args: unknown[]) => {
+        mutations.push(args)
         return createMockSdkIssue()
       },
-      createComment: async () => {
-        mutationCalls += 1
+      createComment: async (...args: unknown[]) => {
+        mutations.push(args)
       },
-      updateComment: async () => {
-        mutationCalls += 1
+      updateComment: async (...args: unknown[]) => {
+        mutations.push(args)
       },
-      createSubIssue: async () => {
-        mutationCalls += 1
+      createSubIssue: async (...args: unknown[]) => {
+        mutations.push(args)
         return createMockSdkIssue()
       },
-      createIssue: async () => {
-        mutationCalls += 1
+      createIssue: async (...args: unknown[]) => {
+        mutations.push(args)
         return createMockSdkIssue()
       },
     })
@@ -381,12 +381,12 @@ suite("linearIpcHandlers integration", () => {
     ]
 
     for (const message of messages) {
-      await assert.rejects(
-        handleLinearIpcMessage(message, issueActions, service),
-        /unsupported Linear Markdown/,
-      )
+      await handleLinearIpcMessage(message, issueActions, service)
     }
-    assert.strictEqual(mutationCalls, 0)
+    assert.strictEqual(mutations.length, messages.length)
+    for (const args of mutations) {
+      assert.match(JSON.stringify(args), /"<div>unsafe<\/div>"/)
+    }
   })
 
   test("searchEditorMentions delegates to LinearService", async () => {

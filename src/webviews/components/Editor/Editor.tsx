@@ -50,6 +50,7 @@ import { setEditorEditable } from "./setEditorEditable"
 import { MAX_LINEAR_FILE_SIZE, openFilePicker, uploadFileToLinear } from "./uploadLinearFile"
 
 import { EmojiPicker } from "../EmojiPicker/EmojiPicker"
+import { ErrorBoundary } from "../ErrorBoundary/ErrorBoundary"
 
 import type { LinearEditorCommand } from "./markdownPlugins/SlashCommandPlugin/SlashCommand"
 import type { JSONContent } from "@tiptap/core"
@@ -166,8 +167,8 @@ function getUploadedFileContent(file: File, assetUrl: string): JSONContent {
 }
 
 /**
- * Markdown the editor can't open (raw HTML, reference links…): shown and edited as plain Markdown,
- * saved as typed, so nothing of it is lost and it never stays read-only.
+ * The Markdown source, shown and edited as plain Markdown and saved as typed: what a field shows
+ * if the editor itself fails, so its content always stays visible and editable.
  */
 function MarkdownSource(props: EditorProps & { source: string }) {
   const { ariaLabel, className, style, source, editable = false } = props
@@ -215,15 +216,12 @@ function MarkdownSource(props: EditorProps & { source: string }) {
 }
 
 export function Editor(props: EditorProps) {
-  const source = props.value ?? ""
-  // Markdown the editor can't open at all is edited as plain Markdown. Decided once: a value the
-  // field produces while it is edited never switches it under the caret.
-  const [plain] = useState(() => !inspectLinearMarkdown(source).document)
-  if (plain) return <MarkdownSource {...props} source={source} />
-
-  // The validating wrapper must run before the component that mounts Tiptap.
-  // eslint-disable-next-line no-use-before-define
-  return <ValidatedEditor {...props} />
+  return (
+    <ErrorBoundary fallback={<MarkdownSource {...props} source={props.value ?? ""} />}>
+      {/* eslint-disable-next-line no-use-before-define */}
+      <ValidatedEditor {...props} />
+    </ErrorBoundary>
+  )
 }
 
 function ValidatedEditor(props: EditorProps) {
@@ -443,9 +441,8 @@ function ValidatedEditor(props: EditorProps) {
     () => inspectLinearMarkdown(value, contentExtensions),
     [contentExtensions, value],
   )
-  const [plain] = useState(() => !inspection.document)
   // A document Markdown can't reproduce exactly opens too: an edit saves its closest Markdown.
-  const initialContent = inspection.document ?? { type: "doc", content: [{ type: "paragraph" }] }
+  const initialContent = inspection.document
 
   const editor = useEditor(
     {
@@ -599,8 +596,7 @@ function ValidatedEditor(props: EditorProps) {
     // The editor's own value stays savable: exact, or its closest Markdown in a lossy document.
     if (value === lastEmittedValueRef.current) return
     lossyRef.current = !inspection.ok
-    reportValidity(inspection.document !== undefined)
-    if (!inspection.document) return
+    reportValidity(true)
 
     const external = { value, document: inspection.document }
     if (
@@ -650,8 +646,6 @@ function ValidatedEditor(props: EditorProps) {
     event.preventDefault()
     void update.panelActions.openExternalUrl(href)
   }
-
-  if (plain) return <MarkdownSource {...props} source={value} />
 
   return (
     <div

@@ -13,6 +13,10 @@ import { LinearImage, LinearLink } from "./markdownPlugins/LinearImage"
 import { LinearInlineCode } from "./markdownPlugins/LinearInlineCode"
 import { LinearMediaEmbedTokenizer } from "./markdownPlugins/LinearMediaEmbed"
 import { LinearOpaqueBlock } from "./markdownPlugins/LinearOpaqueBlock"
+import {
+  LinearRawMarkdown,
+  linearRawMarkdownPlaceholder,
+} from "./markdownPlugins/LinearRawMarkdown"
 import { LinearTable, LinearTableCell, LinearTableHeader } from "./markdownPlugins/LinearTable"
 import { LinearUserTagMention } from "./markdownPlugins/MentionPlugin/LinearUserTag"
 import { LinearVideo } from "./markdownPlugins/VideosPlugin/LinearVideo"
@@ -52,11 +56,11 @@ export type LinearMarkdownInspection =
       source: string
       diagnostics: LinearMarkdownDiagnostic[]
       /**
-       * Set when Markdown can't reproduce the parsed document exactly (a lossy round trip): the
-       * editor still opens the document, and an edit saves its closest Markdown, this one.
+       * The editor still opens the document: each block it can't reproduce is kept as written (raw
+       * Markdown), and an edit saves its closest Markdown, this one.
        */
-      document?: JSONContent
-      markdown?: string
+      document: JSONContent
+      markdown: string
     }
 
 export type LinearMarkdownExtensionOptions = {
@@ -112,6 +116,7 @@ export function createLinearMarkdownExtensions(
     options.mentionExtension ?? LinearUserTagMention,
     options.fileExtension ?? LinearFile,
     LinearOpaqueBlock,
+    LinearRawMarkdown,
   ]
 }
 
@@ -375,11 +380,21 @@ function prepareLinearMarkdownForParser(source: string): string {
   return lines.join("\n")
 }
 
-function inspectDetailsDelimiters(source: string): LinearMarkdownDiagnostic[] {
-  const delimiters: string[] = []
+/** A problem found in the source text, on its lines from `from` to `to` (0-based, inclusive). */
+type SourceProblem = { diagnostic: LinearMarkdownDiagnostic; from: number; to: number }
+
+const detailsProblem = (message: string, line: number): SourceProblem => ({
+  diagnostic: { code: "malformed-details", message },
+  from: line,
+  to: line,
+})
+
+function inspectDetailsDelimiters(source: string): SourceProblem[] {
+  const problems: SourceProblem[] = []
+  const delimiters: Array<{ marker: string; line: number }> = []
   let fence: { marker: "`" | "~"; length: number } | null = null
 
-  for (const line of source.split(/\r?\n/)) {
+  for (const [index, line] of source.split("\n").entries()) {
     const fenceMatch = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
 
     if (fence) {
@@ -406,40 +421,45 @@ function inspectDetailsDelimiters(source: string): LinearMarkdownDiagnostic[] {
     const close = /^(\+\+\+|>>>)$/.exec(line)
 
     if (open) {
-      delimiters.push(open[1])
+      delimiters.push({ marker: open[1], line: index })
     } else if (close) {
       if (delimiters.length === 0) {
-        return [{ code: "malformed-details", message: "Unexpected details closing delimiter." }]
+        problems.push(detailsProblem("Unexpected details closing delimiter.", index))
+      } else if (close[1] !== delimiters.at(-1)?.marker) {
+        problems.push(detailsProblem("Mismatched details closing delimiter.", index))
+      } else {
+        delimiters.pop()
       }
-
-      if (close[1] !== delimiters.at(-1)) {
-        return [{ code: "malformed-details", message: "Mismatched details closing delimiter." }]
-      }
-
-      delimiters.pop()
     }
   }
 
-  return delimiters.length === 0
-    ? []
-    : [{ code: "malformed-details", message: "Unclosed details block." }]
+  return [
+    ...problems,
+    ...delimiters.map(({ line }) => detailsProblem("Unclosed details block.", line)),
+  ]
 }
 
-function inspectSourceSyntax(source: string): LinearMarkdownDiagnostic[] {
-  if (/^---[ \t]*\r?\n[\s\S]+?\r?\n---[ \t]*(?:\r?\n|$)/.test(source)) {
-    return [
-      {
+function inspectSourceSyntax(source: string): SourceProblem[] {
+  // Front matter: lines of text between a first line "---" and the next one, with no blank line
+  // (a document that only starts with a horizontal rule has a blank line after it).
+  const frontMatter = /^---[ \t]*\n(?:[ \t]*\S[^\n]*\n)+?---[ \t]*(?:\n|$)/.exec(source)
+  if (!frontMatter) return []
+
+  return [
+    {
+      diagnostic: {
         code: "unsupported-syntax",
         message: "Front matter is not portable in Linear Markdown.",
       },
-    ]
-  }
-
-  return []
+      from: 0,
+      to: frontMatter[0].trimEnd().split("\n").length - 1,
+    },
+  ]
 }
 
-function inspectTableCandidates(source: string): LinearMarkdownDiagnostic[] {
-  const lines = source.split(/\r?\n/)
+function inspectTableCandidates(source: string): SourceProblem[] {
+  const problems: SourceProblem[] = []
+  const lines = source.split("\n")
   let fence: { marker: "`" | "~"; length: number } | null = null
 
   for (let index = 0; index < lines.length; index += 1) {
@@ -466,40 +486,32 @@ function inspectTableCandidates(source: string): LinearMarkdownDiagnostic[] {
       continue
     }
 
-    if (line.includes(":")) {
-      return [
-        {
+    let last = index
+    while (last + 1 < lines.length && lines[last + 1].trim() && lines[last + 1].includes("|")) {
+      last += 1
+    }
+
+    const diagnostic: LinearMarkdownDiagnostic | undefined = line.includes(":")
+      ? {
           code: "unsupported-syntax",
           message: "Table alignment is not preserved by Linear Markdown.",
-        },
-      ]
-    }
+        }
+      : countTableColumns(line) !== countTableColumns(lines[index - 1])
+        ? {
+            code: "invalid-table",
+            message: "A Markdown table separator does not match its header width.",
+          }
+        : lines.slice(index - 1, last + 1).some((row) => row.includes("\\|"))
+          ? {
+              code: "unsupported-syntax",
+              message: "Escaped pipes in tables are not preserved by Linear Markdown.",
+            }
+          : undefined
 
-    const width = countTableColumns(lines[index - 1])
-    if (countTableColumns(line) !== width) {
-      return [
-        {
-          code: "invalid-table",
-          message: "A Markdown table separator does not match its header width.",
-        },
-      ]
-    }
-
-    for (let rowIndex = index - 1; rowIndex < lines.length; rowIndex += 1) {
-      const row = lines[rowIndex]
-      if (rowIndex > index && (!row.trim() || !row.includes("|"))) break
-      if (row.includes("\\|")) {
-        return [
-          {
-            code: "unsupported-syntax",
-            message: "Escaped pipes in tables are not preserved by Linear Markdown.",
-          },
-        ]
-      }
-    }
+    if (diagnostic) problems.push({ diagnostic, from: index - 1, to: last })
   }
 
-  return []
+  return problems
 }
 
 function hasHtmlCharacterReference(value: string): boolean {
@@ -649,6 +661,16 @@ function inspectTokens(
       diagnostics.push({
         code: "unsupported-syntax",
         message: "Markdown destination titles are not preserved by Linear.",
+        path: tokenPath,
+        tokenType: token.type,
+      })
+    }
+
+    // A reference link depends on a definition elsewhere in the document, which is kept as written.
+    if (token.type === "link" && token.raw?.startsWith("[") && !token.raw.endsWith(")")) {
+      diagnostics.push({
+        code: "unsupported-syntax",
+        message: "Reference links are not portable in Linear Markdown.",
         path: tokenPath,
         tokenType: token.type,
       })
@@ -898,111 +920,201 @@ function getLinearMarkdownRuntime(extensions: AnyExtension[]): LinearMarkdownRun
 const defaultExtensions = createLinearMarkdownExtensions()
 const defaultRuntime = getLinearMarkdownRuntime(defaultExtensions)
 
+type ParsedLinearMarkdown = {
+  document: JSONContent
+  markdown: string
+  diagnostics: LinearMarkdownDiagnostic[]
+}
+
+const countLineBreaks = (value: string) => value.split("\n").length - 1
+
+const errorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback
+
+/** The whole source as one block of raw Markdown, shown and saved as written. */
+function keepAsWritten(
+  text: string,
+  diagnostics: LinearMarkdownDiagnostic[],
+): ParsedLinearMarkdown {
+  return {
+    document: {
+      type: "doc",
+      content: [
+        text
+          ? { type: "linearRawMarkdown", content: [{ type: "text", text }] }
+          : { type: "paragraph" },
+      ],
+    },
+    markdown: text,
+    diagnostics,
+  }
+}
+
+/**
+ * Parses Markdown into an editor document. Each top-level block the editor can't reproduce (raw
+ * HTML, a table with aligned columns, a heading in a list item…) is kept as written, as raw
+ * Markdown, so the editor always opens and nothing is lost.
+ */
+function parseBlocks(text: string, runtime: LinearMarkdownRuntime): ParsedLinearMarkdown {
+  const problems = [
+    ...inspectSourceSyntax(text),
+    ...inspectDetailsDelimiters(text),
+    ...inspectTableCandidates(text),
+  ]
+  const parserSource = prepareLinearMarkdownForParser(text)
+  const tokens = runtime.manager.instance.lexer(parserSource) as TokenWithChildren[]
+  const sourceLines = text.split("\n")
+  const diagnostics = new Set<LinearMarkdownDiagnostic>()
+
+  // Each top-level block, found in the source to know the lines it spans.
+  let cursor = 0
+  let line = 0
+  let unmapped = false
+  const blocks = tokens.map((token) => {
+    const content = (token.raw ?? "").trim()
+    if (!content) return { token, from: line, to: line, blank: true, raw: false }
+
+    const start = parserSource.indexOf(content, cursor)
+    if (start < 0) {
+      unmapped = true
+    } else {
+      line += countLineBreaks(parserSource.slice(cursor, start))
+      cursor = start + content.length
+    }
+    const from = line
+    const to = from + countLineBreaks(content)
+    line = to
+
+    const found = [
+      ...problems
+        .filter((problem) => problem.from <= to && problem.to >= from)
+        .map((problem) => problem.diagnostic),
+      ...inspectTokens([token], runtime.schema),
+    ]
+    found.forEach((diagnostic) => diagnostics.add(diagnostic))
+    return { token, from, to, blank: false, raw: found.length > 0 }
+  })
+
+  // Each run of raw blocks, blank lines between them included, is replaced by one placeholder line
+  // that carries its source lines as written.
+  const parserLines = parserSource.split("\n")
+  const withPlaceholders = () => {
+    const lines: string[] = []
+    let next = 0
+    for (let index = 0; index < blocks.length; index += 1) {
+      if (!blocks[index].raw) continue
+
+      let last = index
+      for (let after = index + 1; after < blocks.length; after += 1) {
+        if (blocks[after].raw) last = after
+        else if (!blocks[after].blank) break
+      }
+      const { from } = blocks[index]
+      const { to } = blocks[last]
+      lines.push(...parserLines.slice(next, from))
+      // A blank line ends the block before, so a list item or a quote can't take it in.
+      if (lines.at(-1)?.trim()) lines.push("")
+      lines.push(linearRawMarkdownPlaceholder(sourceLines.slice(from, to + 1).join("\n")))
+      next = to + 1
+      index = last
+    }
+    return [...lines, ...parserLines.slice(next)].join("\n")
+  }
+
+  const hasRawBlocks = () => blocks.some((block) => block.raw)
+  const parse = () => {
+    if (hasRawBlocks() && unmapped) throw new Error("Markdown blocks don't match the source.")
+    return normalizeAndValidateDocument(
+      runtime.manager.parse(hasRawBlocks() ? withPlaceholders() : parserSource),
+      runtime.schema,
+    )
+  }
+
+  let document: JSONContent
+  try {
+    document = parse()
+  } catch {
+    // Keep each block the schema refuses, such as an empty quote, as written.
+    blocks.forEach((block) => {
+      if (block.raw || block.blank) return
+      try {
+        normalizeAndValidateDocument(runtime.manager.parse(block.token.raw ?? ""), runtime.schema)
+      } catch (error) {
+        block.raw = true
+        diagnostics.add({
+          code: "invalid-document",
+          message: errorMessage(error, "Markdown validation failed."),
+        })
+      }
+    })
+    try {
+      document = parse()
+    } catch (error) {
+      // Kept whole when a block can't be kept on its own.
+      return keepAsWritten(text, [
+        ...diagnostics,
+        { code: "invalid-document", message: errorMessage(error, "Markdown validation failed.") },
+      ])
+    }
+  }
+
+  const markdown = runtime.manager.serialize(document)
+  const containsOnlyEmptyHeadings = tokens.every(
+    (token) => token.type === "space" || (token.type === "heading" && !token.text?.trim()),
+  )
+
+  if (text.trim() && !markdown.trim() && !containsOnlyEmptyHeadings) {
+    return keepAsWritten(text, [
+      ...diagnostics,
+      {
+        code: "lossy-round-trip",
+        message: "Markdown parsing removed non-whitespace source content.",
+      },
+    ])
+  }
+
+  return { document, markdown, diagnostics: [...diagnostics] }
+}
+
+function parseLinearMarkdown(source: string, runtime: LinearMarkdownRuntime): ParsedLinearMarkdown {
+  const text = source.replace(/\r\n?/g, "\n")
+  try {
+    return parseBlocks(text, runtime)
+  } catch (error) {
+    return keepAsWritten(text, [
+      { code: "invalid-document", message: errorMessage(error, "Markdown parsing failed.") },
+    ])
+  }
+}
+
 export function inspectLinearMarkdown(
   source: string,
   extensions?: AnyExtension[],
 ): LinearMarkdownInspection {
   const runtime = extensions ? getLinearMarkdownRuntime(extensions) : defaultRuntime
-  const sourceDiagnostics = [
-    ...inspectSourceSyntax(source),
-    ...inspectDetailsDelimiters(source),
-    ...inspectTableCandidates(source),
-  ]
+  const { document, markdown, diagnostics } = parseLinearMarkdown(source, runtime)
 
-  if (sourceDiagnostics.length) {
-    return { ok: false, source, diagnostics: sourceDiagnostics }
+  if (
+    JSON.stringify(document) !== JSON.stringify(parseLinearMarkdown(markdown, runtime).document)
+  ) {
+    diagnostics.push({
+      code: "lossy-round-trip",
+      message: "Markdown parsing and serialization changed the document semantics.",
+    })
   }
 
-  const parserSource = prepareLinearMarkdownForParser(source)
-  let tokens: TokenWithChildren[]
-
-  try {
-    tokens = runtime.manager.instance.lexer(parserSource) as TokenWithChildren[]
-  } catch (error) {
-    return {
-      ok: false,
-      source,
-      diagnostics: [
-        {
-          code: "invalid-document",
-          message: error instanceof Error ? error.message : "Markdown lexing failed.",
-        },
-      ],
-    }
-  }
-
-  const tokenDiagnostics = inspectTokens(tokens, runtime.schema)
-
-  if (tokenDiagnostics.length) {
-    return { ok: false, source, diagnostics: tokenDiagnostics }
-  }
-
-  try {
-    const document = normalizeAndValidateDocument(
-      runtime.manager.parse(parserSource),
-      runtime.schema,
-    )
-    const markdown = runtime.manager.serialize(document)
-
-    const containsOnlyEmptyHeadings = tokens.every(
-      (token) => token.type === "space" || (token.type === "heading" && !token.text?.trim()),
-    )
-
-    if (source.trim() && !markdown.trim() && !containsOnlyEmptyHeadings) {
-      return {
-        ok: false,
-        source,
-        diagnostics: [
-          {
-            code: "lossy-round-trip",
-            message: "Markdown parsing removed non-whitespace source content.",
-          },
-        ],
-      }
-    }
-
-    const reparsed = normalizeAndValidateDocument(
-      runtime.manager.parse(prepareLinearMarkdownForParser(markdown)),
-      runtime.schema,
-    )
-
-    if (JSON.stringify(document) !== JSON.stringify(reparsed)) {
-      return {
-        ok: false,
-        source,
-        diagnostics: [
-          {
-            code: "lossy-round-trip",
-            message: "Markdown parsing and serialization changed the document semantics.",
-          },
-        ],
-        document,
-        markdown,
-      }
-    }
-
-    return { ok: true, source, document, markdown }
-  } catch (error) {
-    return {
-      ok: false,
-      source,
-      diagnostics: [
-        {
-          code: "invalid-document",
-          message: error instanceof Error ? error.message : "Markdown validation failed.",
-        },
-      ],
-    }
-  }
+  return diagnostics.length
+    ? { ok: false, source, diagnostics, document, markdown }
+    : { ok: true, source, document, markdown }
 }
 
 /**
  * The Markdown to save for a source: its canonical form, or its closest Markdown when the editor
- * can't reproduce it exactly, or the source itself when the editor can't open it at all (it is
- * then edited as plain Markdown). Every description and comment stays savable.
+ * can't reproduce it exactly. Blocks the editor can't open are saved as written. Every description
+ * and comment stays savable.
  */
 export function getCanonicalLinearMarkdown(source: string): string {
-  return inspectLinearMarkdown(source).markdown ?? source
+  return inspectLinearMarkdown(source).markdown
 }
 
 /**
