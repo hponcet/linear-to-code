@@ -55,7 +55,10 @@ suite("GitProviderService.listOpenPullRequests", () => {
     const result = await service.listOpenPullRequests()
 
     assert.strictEqual(result.pullRequests.length, 0)
-    assert.match(result.error ?? "", /does not match the repository remote/i)
+    assert.strictEqual(
+      result.error,
+      "This repository (acme/app) is on GitHub, but the configured git provider is Bitbucket.",
+    )
   })
 
   test("returns error when provider is not connected", async () => {

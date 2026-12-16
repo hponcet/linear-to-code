@@ -170,10 +170,7 @@ export class GitProviderService {
     }
 
     if (!provider.matchesRemote(remote)) {
-      return {
-        pullRequests: [],
-        error: `The configured provider (${provider.displayName}) does not match the repository remote.`,
-      }
+      return { pullRequests: [], error: this.remoteMismatchMessage(provider.displayName, remote) }
     }
 
     const auth = await provider.getAuthState()
@@ -216,9 +213,7 @@ export class GitProviderService {
     }
 
     if (!provider.matchesRemote(remote)) {
-      window.showWarningMessage(
-        `The configured provider (${provider.displayName}) does not match the repository remote.`,
-      )
+      window.showWarningMessage(this.remoteMismatchMessage(provider.displayName, remote))
       return { action: "cancelled" }
     }
 
@@ -255,6 +250,11 @@ export class GitProviderService {
 
     await env.openExternal(Uri.parse(url))
     return { action: "create", url }
+  }
+
+  private remoteMismatchMessage(providerName: string, remote: ParsedRemote): string {
+    const remoteHost = this.registry.getProvider(remote.provider).displayName
+    return `This repository (${remote.owner}/${remote.repo}) is on ${remoteHost}, but the configured git provider is ${providerName}.`
   }
 
   async refreshAuthContext(): Promise<void> {

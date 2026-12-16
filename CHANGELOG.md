@@ -5,6 +5,12 @@ All notable changes to the "linear-to-code" extension will be documented in this
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
 
+## [Unreleased]
+
+### Changed
+
+- When the repository is hosted elsewhere than the configured git provider, the warning names the repository and where it is hosted (for example "This repository (owner/repo) is on GitHub, but the configured git provider is Bitbucket.") instead of "The configured provider does not match the repository remote."
+
 ## [0.5.0] - 2026-12-04
 
 ### Changed
